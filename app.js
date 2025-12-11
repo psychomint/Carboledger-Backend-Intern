@@ -1,7 +1,6 @@
 import express from "express"
 import cors from "cors";
-
-// import routes from "./routes/index.js";
+import tenateRouter from "./routes/tenantRoutes.js";
 
 const app = express();
 
@@ -13,5 +12,7 @@ app.use(cors());
 app.use("/health", (req,res) => {
     res.status(200).send("Server Upp");
 });
+
+app.use("/api",tenateRouter);
 
 export default app;
