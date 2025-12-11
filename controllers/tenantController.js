@@ -1,5 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
 import { Client } from 'pg';
+import { execSync } from "child_process";
 import masterClient from '../master-db/masterClient.js';
 // import { Pool } from 'pg';
 
@@ -44,7 +45,7 @@ export const createTenate = async(req, res) => {
             return res.status(400).json({ error: "name and plan are required" });
         }
         tenantId = uuidv4();
-        dbName = `${name}_tenant_${tenantId.replace(/-/g, "")}`;
+        dbName = `${name}_tenant_${tenantId.replace(/-/g, "")}`.toLowerCase();
 
         // create new database for tenant
         adminClient = new Client({
@@ -57,6 +58,10 @@ export const createTenate = async(req, res) => {
         await adminClient.connect();
         await adminClient.query(`CREATE DATABASE ${dbName}`);
         // await adminClient.end();
+        execSync(
+        `DATABASE_URL="postgresql://${process.env.TENANT_DB_USER}:${process.env.TENANT_DB_PASSWORD}@${process.env.TENANT_DB_HOST}/${dbName}" npx prisma migrate dev --schema=./tenant-db/prisma/schema.prisma --name init`,
+        { stdio: "inherit" }
+        );
 
         //store tenant information in masterDB
         const tenant = await masterClient.tenant.create({
@@ -73,7 +78,7 @@ export const createTenate = async(req, res) => {
 
         delete tenant.db_password;
 
-        res.status(200).json({
+        res.status(201).json({
             message: "Tenant created",
             tenant
         });
@@ -86,7 +91,7 @@ export const createTenate = async(req, res) => {
         if (adminClient && dbName) {
             try {
                 console.log(`Rolling back — dropping database ${dbName}`);
-                await adminClient.query(`DROP DATABASE "${dbName.toLowerCase()}" WITH (FORCE)`);
+                await adminClient.query(`DROP DATABASE "${dbName}" WITH (FORCE)`);
             } catch (dropErr) {
                 console.error("Failed to drop database after error:", dropErr);
             }
